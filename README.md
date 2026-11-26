@@ -1,32 +1,54 @@
-# ML API: Iris classifier with FastAPI and Docker
+# ML system: Iris classifier with FastAPI, Streamlit, MLflow and Docker
 
-Logistic Regression trained on the Iris dataset (scikit-learn), served as a REST API with FastAPI and packaged in Docker.
+Logistic Regression trained on the Iris dataset (scikit-learn). The project covers the full path of the model:
+
+- **Training and tracking** with MLflow: experiment, parameters, metrics, model artifact.
+- **Model Registry** in MLflow: the model is registered as `iris-logreg` with a version number.
+- **API** with FastAPI: `GET /` and `POST /predict`.
+- **Frontend** with Streamlit: a form that calls the API.
+- **Docker Compose**: the API and the frontend start together.
 
 ## Files
 
-- `train.py` — trains the model and saves it to `model.joblib`
+- `train.py` — trains the model, logs it to MLflow, registers it, saves `model.joblib` for the API
 - `main.py` — FastAPI application (`GET /`, `POST /predict`)
-- `requirements.txt` — Python dependencies
-- `Dockerfile` — container instructions
+- `app.py` — Streamlit interface that calls `POST /predict`
+- `Dockerfile` — image for the API
+- `Dockerfile.frontend` — image for the Streamlit interface
+- `docker-compose.yml` — starts both services
+- `requirements.txt` — dependencies for the API and training
+- `requirements-frontend.txt` — dependencies for the interface
 
 ## Run locally
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-frontend.txt
 python train.py
-uvicorn main:app --reload
+uvicorn main:app --reload          # API on http://127.0.0.1:8000
+streamlit run app.py               # interface on http://127.0.0.1:8501
+mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000   # MLflow on http://127.0.0.1:5000
 ```
 
-Open http://127.0.0.1:8000/docs (Swagger UI).
-
-## Run in Docker
+## Run with Docker Compose
 
 ```bash
-docker build -t ml-fastapi-docker .
-docker run -p 8000:8000 ml-fastapi-docker
+docker compose up --build
 ```
+
+- API: http://127.0.0.1:8000/docs
+- Interface: http://127.0.0.1:8501
+
+Stop with `docker compose down`.
+
+## MLflow
+
+- Experiment: `iris-classification`
+- Run: `logreg-baseline` (parameters `C`, `max_iter`; metrics `accuracy`, `f1_macro`; model artifact `model`)
+- Registered model: `iris-logreg`, version 1
+
+`mlflow.db` and `mlruns/` are created by `train.py` and are not stored in Git.
 
 ## Example request
 
@@ -39,5 +61,5 @@ curl -X POST http://127.0.0.1:8000/predict \
 Response:
 
 ```json
-{"prediction": "setosa", "probabilities": {"setosa": 0.97, "versicolor": 0.03, "virginica": 0.0}}
+{"prediction": "setosa", "probabilities": {"setosa": 0.98, "versicolor": 0.02, "virginica": 0.0}}
 ```
